@@ -3,9 +3,10 @@
 A make.fun entry for "u-goldbars-the-coco-mademoiselle-copycat-perfume-c489a186".
 
 Deterministic and standard-library only: validates the entry text,
-runs a small self-check on its specifics, and writes it to
-``/output/entry.txt`` (falling back to ``./output/entry.txt`` when
-``/output`` is not writable, e.g. on a local run).
+runs a strengthened self-check on its specifics (exact length, required
+details and numbered steps in order, no tabs, safety note intact), and
+writes it to ``/output/entry.txt`` (falling back to
+``./output/entry.txt`` when ``/output`` is not writable, e.g. locally).
 """
 
 import os
@@ -16,14 +17,16 @@ ENTRY = 'Inspired-by (not the original formula), 30 ml bottle: 1) Pour in 24 ml 
 OUTPUT_PATH = Path("/output/entry.txt")
 MIN_LENGTH = 1
 MAX_LENGTH = 800
+EXPECTED_LENGTH = 405
 REQUIRED = ['bergamot', 'patchouli', 'Patch-test']
 
 
 def validate(text):
+    """Reject anything that is not one clean, single-spaced line."""
     if not isinstance(text, str):
         raise TypeError("entry must be a string")
-    if "\n" in text or "\r" in text:
-        raise ValueError("entry must be a single line")
+    if "\n" in text or "\r" in text or "\t" in text:
+        raise ValueError("entry must be a single line without tabs")
     if text != text.strip():
         raise ValueError("entry must not have leading/trailing whitespace")
     if "  " in text:
@@ -36,9 +39,15 @@ def validate(text):
 
 
 def self_check(text):
+    """Pin the exact final recipe so an accidental edit fails loudly."""
     validate(text)
-    for detail in REQUIRED:
-        assert detail in text, f"missing specific detail: {detail}"
+    assert len(text) == EXPECTED_LENGTH, f"expected {EXPECTED_LENGTH} chars"
+    positions = [text.index(detail) for detail in REQUIRED]
+    assert positions == sorted(positions), "required details out of order"
+    steps = [text.index(f"{n})") for n in range(1, 6)]
+    assert steps == sorted(steps), "numbered steps 1-5 must stay in order"
+    assert text.endswith("keep off silk."), "safety note must end the recipe"
+    assert text.startswith("Inspired-by (not the original formula)"), "disclaimer must open"
 
 
 def main():
